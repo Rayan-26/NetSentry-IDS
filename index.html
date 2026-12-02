@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetSentry | Network intrusion detection</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1018;--panel:#121b27;--line:#273447;--text:#eff5fa;--muted:#a5b4c7;--mint:#78f0cb;--amber:#ffc78c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 Inter,system-ui,sans-serif}header{border-bottom:1px solid var(--line);position:sticky;top:0;background:#0b1018f5;z-index:2}.shell{max-width:1220px;margin:auto;padding-inline:28px}.top{display:flex;align-items:center;gap:24px;min-height:66px;flex-wrap:wrap}.brand{font-weight:800;letter-spacing:.02em}.mark{display:inline-grid;place-items:center;width:27px;height:27px;border-radius:8px;background:var(--mint);color:#10231e;margin-right:9px;font-weight:900}nav{display:flex;gap:18px;flex-wrap:wrap}a{color:var(--mint);text-decoration:none}nav a{color:var(--muted)}nav a:hover{color:var(--text)}.connection{margin-left:auto;color:var(--mint);font-size:14px}
+.hero{padding:42px 30px;margin:30px 0 24px;border:1px solid #2c514f;border-radius:22px;background:radial-gradient(ellipse at right,#123839,transparent 70%),repeating-linear-gradient(90deg,transparent 0 33px,#ffffff06 34px 35px),#121c28}.eyebrow{font:600 14px ui-monospace,monospace;color:var(--mint);letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(36px,6vw,65px);line-height:1.02;letter-spacing:-.06em;margin:14px 0}h2{margin:0;font-size:24px;letter-spacing:-.035em}p{color:var(--muted);margin:6px 0 0}.hero p{max-width:600px}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.tile,.panel{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:18px}.tile span{color:var(--muted);font-size:14px}.tile strong{display:block;font:700 32px ui-monospace,monospace;margin-top:7px}.panel{margin:18px 0;scroll-margin-top:105px}.head,.controls{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.controls{justify-content:flex-start;margin:14px 0}button,select,input{font:inherit}button,select,.action{border:1px solid #3a4d63;border-radius:9px;background:#1b293a;color:var(--text);padding:8px 13px}button,.action,select{cursor:pointer}button.primary{background:var(--mint);border-color:var(--mint);color:#0e2721;font-weight:750}button:disabled{opacity:.55;cursor:wait}:focus-visible{outline:2px solid var(--mint);outline-offset:3px}.table-wrap{overflow:auto;margin-top:12px}table{border-collapse:collapse;width:100%;text-align:left;font-variant-numeric:tabular-nums}th,td{padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:14px;color:var(--muted)}td{font-size:15px}.pill{background:#253647;padding:3px 9px;border-radius:99px;color:var(--mint)}.alert{color:var(--amber)}.matrix td,.matrix th{text-align:center}.matrix td.hit{background:#16453e;color:#b8ffeb}.matrix td.miss{background:#382e2b;color:#ffd7ad}.split{display:grid;grid-template-columns:1.2fr 1fr;gap:18px}.bars{display:flex;gap:5px;height:38px;align-items:end;margin-top:14px}.bars i{flex:1;min-width:4px;background:var(--mint);border-radius:3px 3px 0 0}.bars i.flag{background:var(--amber)}footer{padding:16px 0 34px;color:var(--muted);font-size:14px}.error{color:#ffb6a1}small{color:var(--muted)}@media(max-width:780px){.stats{grid-template-columns:repeat(2,1fr)}.split{display:block}.shell{padding-inline:15px}.hero{padding:27px 18px}.connection{display:none}}
+</style>
+</head>
+<body>
+<header><div class="shell top"><div class="brand"><span class="mark" aria-hidden="true">N</span>NetSentry</div><nav aria-label="Main navigation"><a href="#replay">Traffic replay</a><a href="#evaluation">Evaluation</a><a href="#upload">CSV analysis</a></nav><span id="connection" class="connection">Connecting</span></div></header>
+<main class="shell">
+<section class="hero"><div class="eyebrow">Network security lab</div><h1>Network intrusion<br>detection</h1><p>Replay benchmark traffic, inspect model verdicts and compare detection performance across Normal, DoS, Probe, R2L and U2R.</p></section>
+<section class="stats" aria-label="Selected model metrics">
+<div class="tile"><span>Test flows</span><strong id="test">—</strong></div><div class="tile"><span>Accuracy</span><strong id="accuracy">—</strong></div><div class="tile"><span>Macro F1</span><strong id="f1">—</strong></div><div class="tile"><span>False alarm rate</span><strong id="normal_fpr">—</strong></div>
+</section>
+<section id="replay" class="panel">
+<div class="head"><div><h2>Traffic replay</h2><p>Predictions on saved NSL-KDD test flows.</p></div><label>Model <select id="model" aria-label="Detection model" disabled></select></label></div>
+<div class="controls"><button id="next" class="primary" disabled>Next 12 flows</button><button id="play" disabled>Start replay</button><label>Show <select id="filter"><option value="all">All flows</option><option value="alerts">Flagged flows</option><option value="errors">Misclassifications</option></select></label><span id="replay-status" role="status"></span></div>
+<div id="bars" class="bars" aria-hidden="true"></div>
+<div class="table-wrap"><table><thead><tr><th>Flow</th><th>Protocol</th><th>Service</th><th>Bytes sent</th><th>Verdict</th><th>Actual</th><th>Model score</th></tr></thead><tbody id="flows"></tbody></table></div>
+</section>
+<section id="evaluation" class="panel">
+<div class="head"><div><h2>Model evaluation</h2><p id="dataset">Loading held-out benchmark results…</p></div></div>
+<div class="table-wrap"><table><thead><tr><th>Model</th><th>Accuracy</th><th>Macro precision</th><th>Macro recall</th><th>Macro F1</th><th>False alarms</th><th>Missed attacks</th></tr></thead><tbody id="metrics"></tbody></table></div>
+<div class="split"><div><h3>Confusion matrix</h3><small>Rows represent actual classes. Columns represent predictions.</small><div class="table-wrap"><table id="matrix" class="matrix"></table></div></div><div><h3>Per-class results</h3><small id="selected-name"></small><div class="table-wrap"><table><thead><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Support</th></tr></thead><tbody id="classes"></tbody></table></div></div></div>
+</section>
+<section id="upload" class="panel">
+<div class="head"><div><h2>CSV analysis</h2><p>Classify up to 1,000 flow records from a feature CSV using the selected model.</p></div><a class="action" href="/api/template">Download sample CSV</a></div>
+<form id="upload-form" class="controls"><label for="file">Flow CSV</label><input id="file" name="file" type="file" accept=".csv,text/csv" required><button id="classify" class="primary" disabled>Classify flows</button><button id="export" type="button" hidden>Export results</button></form>
+<p id="upload-status" role="status"></p><div class="table-wrap" id="upload-table" hidden><table><thead><tr><th>CSV row</th><th>Verdict</th><th>Model score</th></tr></thead><tbody id="uploaded"></tbody></table></div>
+</section>
+<footer>NetSentry · Academic benchmark · <a href="https://www.unb.ca/cic/datasets/nsl.html">NSL-KDD dataset</a></footer>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const pct = value => (value * 100).toFixed(1) + '%';
+const count = value => value.toLocaleString('en-US');
+let report, offset = 0, batchStart = 0, flows = [], uploaded = [], timer, busy = false;
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || 'Request failed.');
+  return body;
+}
+function status(id, message, error = false) {
+  el(id).textContent = message;
+  el(id).classList.toggle('error', error);
+}
+function row(target, values, heading = false) {
+  const tr = target.insertRow();
+  for (const value of values) {
+    const cell = heading ? document.createElement('th') : tr.insertCell();
+    cell.textContent = value;
+    if (heading) tr.append(cell);
+  }
+  return tr;
+}
+function showMetrics() {
+  const model = report.metrics.find(item => item.key === el('model').value);
+  for (const key of ['accuracy','f1','normal_fpr']) el(key).textContent = pct(model[key]);
+  el('selected-name').textContent = model.name;
+  const table = el('matrix');
+  table.replaceChildren();
+  row(table.createTHead(), ['Actual / predicted', ...report.classes], true);
+  const matrixBody = table.createTBody();
+  model.matrix.forEach((values, i) => {
+    const cells = row(matrixBody, [report.classes[i], ...values.map(count)]).cells;
+    values.forEach((value, j) => { if (value) cells[j+1].className = i === j ? 'hit' : 'miss'; });
+  });
+  el('classes').replaceChildren();
+  model.per_class.forEach(item => row(el('classes'), [item.label,pct(item.precision),pct(item.recall),pct(item.f1),count(item.support)]));
+}
+function showFlows() {
+  const filter = el('filter').value;
+  const filtered = flows.filter(item => filter === 'all' || (filter === 'alerts' ? item.prediction !== 'Normal' : item.prediction !== item.actual));
+  el('flows').replaceChildren();
+  el('bars').replaceChildren();
+  for (const item of flows) {
+    const bar = document.createElement('i');
+    bar.style.height = Math.max(8, item.score * 100) + '%';
+    bar.classList.toggle('flag', item.prediction !== 'Normal');
+    el('bars').append(bar);
+  }
+  for (const item of filtered) {
+    const tr = row(el('flows'), [item.id,item.protocol.toUpperCase(),item.service,count(item.source_bytes),item.prediction,item.actual,pct(item.score)]);
+    tr.cells[4].className = item.prediction === 'Normal' ? 'pill' : 'alert';
+  }
+  status('replay-status', filtered.length + ' of ' + flows.length + ' flows shown');
+}
+async function replay(start) {
+  if (busy) return;
+  busy = true;
+  el('next').disabled = el('model').disabled = true;
+  try {
+    const data = await api('/api/replay?' + new URLSearchParams({model:el('model').value,offset:start}));
+    flows = data.rows;
+    offset = data.next_offset;
+    batchStart = start;
+    showFlows();
+  } catch (error) {
+    stop();
+    status('replay-status', error.message, true);
+  } finally {
+    busy = el('next').disabled = el('model').disabled = false;
+  }
+}
+function stop() {
+  clearInterval(timer);
+  timer = undefined;
+  el('play').textContent = 'Start replay';
+}
+el('next').onclick = () => replay(offset);
+el('play').onclick = () => {
+  if (timer) { stop(); return; }
+  el('play').textContent = 'Pause replay';
+  timer = setInterval(() => replay(offset), 1600);
+  replay(offset);
+};
+el('filter').onchange = showFlows;
+el('model').onchange = () => { showMetrics(); replay(batchStart); };
+el('upload-form').onsubmit = async event => {
+  event.preventDefault();
+  const form = new FormData(event.currentTarget);
+  form.append('model', el('model').value);
+  el('classify').disabled = true;
+  el('export').hidden = el('upload-table').hidden = true;
+  status('upload-status', 'Classifying flows…');
+  try {
+    uploaded = (await api('/api/classify', {method:'POST',body:form})).rows;
+    el('uploaded').replaceChildren();
+    uploaded.forEach(item => row(el('uploaded'), [item.row,item.prediction,pct(item.score)]));
+    el('export').hidden = el('upload-table').hidden = false;
+    status('upload-status', count(uploaded.length) + ' flows classified.');
+  } catch (error) {
+    status('upload-status', error.message, true);
+  } finally {
+    el('classify').disabled = false;
+  }
+};
+el('export').onclick = () => {
+  const lines = ['row,prediction,score,' + report.classes.join(',')];
+  uploaded.forEach(item => lines.push([item.row,item.prediction,item.score,...report.classes.map(name => item.scores[name])].join(',')));
+  const url = URL.createObjectURL(new Blob([lines.join('\n')], {type:'text/csv'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'netsentry-results.csv';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+};
+(async () => {
+  try {
+    report = await api('/api/metrics');
+    el('test').textContent = count(report.test);
+    el('dataset').textContent = report.dataset + ' · ' + count(report.training) + ' train / ' + count(report.test) + ' test · ' + report.balancing;
+    for (const item of report.metrics) {
+      el('model').add(new Option(item.name,item.key));
+      row(el('metrics'), [item.name,...['accuracy','precision','recall','f1','normal_fpr','missed_attack_rate'].map(key => pct(item[key]))]);
+    }
+    el('model').value = report.default;
+    status('connection','● Benchmark ready');
+    showMetrics();
+    await replay(0);
+    el('play').disabled = el('classify').disabled = false;
+  } catch (error) {
+    status('connection','Benchmark unavailable',true);
+    status('replay-status',error.message,true);
+  }
+})();
+</script>
+</body>
+</html>
