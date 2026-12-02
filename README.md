@@ -15,7 +15,7 @@ python -m venv .venv
 ```
 
 ## Demonstrate
-
+ 
 1. Open **Live detection**, choose **Detected attack**, run prediction, then reveal the actual family.
 2. Repeat using **Missed attack** to show a genuine false negative from the benchmark.
 3. Open **Model evaluation**. Compare the three classifiers and pick a cell from the confusion matrix to explain.
